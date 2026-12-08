@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>평(坪)</title>
+<style>
+@font-face {
+  font-family: 'BookkGothic';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2302@1.0/BookkGothic-Lt.woff2') format('woff2');
+  font-weight: 300;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'BookkGothic';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2302@1.0/BookkGothic-Bd.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* 앞 페이지(pyeong / chapter)와 같은 색·선·모서리 값 */
+:root {
+  --yellow: #FFF001;
+  --paper: #F6F6F6;
+  --ink: #000;
+  --R: 10px;       /* 흰 면 둥근 모서리 */
+  --line: 2px;     /* 선 두께 */
+  --s: 1;          /* 화면 / 디자인(1728x1117) 비율 — JS */
+  --colw: 1200px;  /* 남은 검은 공간 안의 글 폭 — JS */
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  background: #000;
+  color: var(--ink);
+  font-family: 'BookkGothic', sans-serif;
+  word-break: keep-all;
+  overflow-x: hidden;
+}
+
+#track { width: 1px; }          /* 스크롤 길이 */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  overflow: hidden;
+}
+
+/* 양옆 노란 면 — 스크롤할수록 넓어져 검은 공간을 조임 */
+.wall {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: var(--yellow);
+}
+.wall.l { left: 0; }
+.wall.r { right: 0; }
+
+/* 남은 검은 공간 (가운데) */
+.col {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: var(--colw);
+  transform: translateX(-50%);
+}
+
+/* ---------- 장면 공통 ---------- */
+.slide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+/* 검정 화면 문장 — chapter 스토리와 같은 형식 (흰색 볼드, 가운데) */
+.slide.line {
+  text-align: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: calc(32px * var(--s));
+  line-height: 1.8;
+  letter-spacing: -0.2px;
+}
+.slide.line .em { color: var(--yellow); }
+/* 첫 문장 강조 */
+.slide.line.lead {
+  font-size: calc(46px * var(--s));
+  line-height: 1.6;
+  letter-spacing: -0.6px;
+}
+
+/* 정보 카드 — 결과 팝업과 같은 형식
+   (#F6F6F6 면 + 둥근 모서리 + 모서리마다 끊긴 검정 선) */
+.slide.card {
+  background: var(--paper);
+  border-radius: var(--R);
+  padding: calc(40px * var(--s)) calc(40px * var(--s)) calc(36px * var(--s));
+  --rg: 18px;
+}
+.card .e { position: absolute; background: var(--ink); }
+.card .t, .card .b { left: var(--rg); right: var(--rg); height: var(--line); }
+.card .l, .card .r { top: var(--rg); bottom: var(--rg); width: var(--line); }
+.card .t { top: 0; }  .card .b { bottom: 0; }
+.card .l { left: 0; } .card .r { right: 0; }
+
+/* 번호: 검은 정사각형 + 흰 숫자 (결과 목록 번호와 같은 형식) */
+.card .no {
+  display: inline-block;
+  width: calc(30px * var(--s));
+  height: calc(30px * var(--s));
+  margin-right: calc(14px * var(--s));
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  font-size: calc(16px * var(--s));
+  line-height: calc(30px * var(--s));
+  text-align: center;
+  vertical-align: middle;
+}
+/* 제목: 볼드 + 밑줄 (평(坪)·방 정보 제목과 같은 형식) */
+.card h3 {
+  display: inline-block;
+  vertical-align: middle;
+  font-weight: 700;
+  font-size: calc(28px * var(--s));
+  line-height: 1;
+  white-space: nowrap;
+}
+.card .head { margin-bottom: calc(30px * var(--s)); white-space: nowrap; }
+
+.card p {
+  font-weight: 300;
+  font-size: calc(23px * var(--s));
+  line-height: 1.82;
+  letter-spacing: -0.3px;
+}
+.card p + p { margin-top: calc(14px * var(--s)); }
+.card p b { font-weight: 700; }
+
+/* 큰 숫자: 검정 볼드 + 노란 밑칠 */
+.card .num {
+  display: inline-block;
+  font-weight: 700;
+  font-size: min(calc(96px * var(--s)), calc(var(--colw) / 5));
+  line-height: 1;
+  letter-spacing: -2px;
+  white-space: nowrap;
+  background: linear-gradient(transparent 58%, var(--yellow) 58%, var(--yellow) 92%, transparent 92%);
+  padding: 0 .06em;
+}
+.card .num small { font-size: .42em; letter-spacing: 0; margin-left: .08em; }
+.card .nums {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: calc(8px * var(--s)) calc(28px * var(--s));
+  margin-bottom: calc(26px * var(--s));
+}
+.card .nums .arrow {
+  font-weight: 300;
+  font-size: min(calc(48px * var(--s)), calc(var(--colw) / 10));
+}
+.card .hl { background: linear-gradient(transparent 55%, var(--yellow) 55%); font-weight: 700; }
+
+/* 이미지 + 글 배치: 넓을 땐 나란히, 검은 공간이 좁아지면 위아래로 */
+.card .body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(28px * var(--s)) calc(36px * var(--s));
+}
+.card .body .txt { flex: 1 1 calc(380px * var(--s)); min-width: 0; }
+.card .fig {
+  position: relative;
+  flex: 1 1 calc(300px * var(--s));
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 34vh;
+  background: #E2E2E2;
+  overflow: hidden;
+}
+.card .fig img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* 이미지가 아직 없을 때: 파일명·내용 안내 */
+.card .fig .ph {
+  position: absolute;
+  inset: calc(10px * var(--s));
+  border: 1.6px dashed #9a9a9a;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: calc(10px * var(--s));
+  font-weight: 300;
+  font-size: calc(14px * var(--s));
+  line-height: 1.5;
+  color: #777;
+}
+.card .fig .ph b { font-weight: 700; color: #444; margin-bottom: 4px; }
+
+/* 그래프 (SVG) */
+.card .chart { flex: 1 1 calc(340px * var(--s)); max-width: 100%; }
+.card .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* 출처: 얇은 검정 선 + 검정 글씨 */
+.card .src {
+  margin-top: calc(24px * var(--s));
+  padding-top: calc(12px * var(--s));
+  position: relative;
+  font-weight: 300;
+  font-size: calc(15px * var(--s));
+  line-height: 1.5;
+  color: var(--ink);
+}
+/* 가르는 선: 1px을 절반으로 눌러 머리카락 굵기로 (고해상도 화면에서 0.5px) */
+.card .src::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: var(--ink);
+  transform: scaleY(.5);
+  transform-origin: 0 0;
+}
+
+/* ---------- 고정 요소 ---------- */
+/* 평(坪) — 타이틀 화면과 같은 위치·형식. 노란 면에 덮이면 검정으로 */
+.brand {
+  position: fixed;
+  left: calc(77px * var(--s));
+  top: calc(70px * var(--s));
+  transform: scale(var(--s));
+  transform-origin: 0 0;
+  font-weight: 700;
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: -0.5px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid currentColor;
+  color: #fff;
+  transition: color .3s ease;
+  z-index: 5;
+}
+.brand.on-yellow { color: var(--ink); }
+
+
+/* ---------- 마지막: 말풍선 + 다시하기 ---------- */
+.finale {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 1728px;
+  height: 1117px;
+  transform: translate(-50%, -50%) scale(var(--s));
+  transform-origin: 50% 50%;
+  pointer-events: none;
+  z-index: 6;
+}
+/* 말풍선 — chapter 결과 화면과 같은 모양. 꼬리 끝이 가운데 검은 틈을 가리킴 */
+.bubble {
+  position: absolute;
+  left: 884px;
+  top: 300px;
+  width: 470px;
+  height: 222px;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity .6s ease, transform .6s ease;
+}
+.bubble svg { position: absolute; inset: 0; overflow: visible; }
+.bubble .msg {
+  position: absolute;
+  left: 40px;
+  top: 20px;
+  width: 386px;
+  height: 172px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-weight: 300;
+  font-size: 24px;
+  line-height: 1.5;
+  letter-spacing: -0.3px;
+  color: var(--ink);
+  word-break: keep-all;
+}
+body.end .bubble { opacity: 1; transform: none; transition-delay: .2s; }
+
+/* 다시하기 — pyeong.html '시작하기'와 같은 위치·형식 (오른쪽 아래 고정) */
+.again {
+  position: fixed;
+  right: calc(73px * var(--s));
+  bottom: calc(64px * var(--s));
+  height: 161px;
+  transform: scale(var(--s));
+  transform-origin: 100% 100%;
+  display: flex;
+  align-items: stretch;
+  background: none;
+  border: none;
+  font-family: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  z-index: 7;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .6s ease, visibility 0s linear .6s;
+}
+body.end .again {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .6s ease .5s, visibility 0s;
+}
+.again .bar { width: 2px; background: currentColor; }
+.again .label {
+  margin-left: 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 1;
+  padding: 12px 0 8px;
+}
+.again .label span { display: block; }
+</style>
+</head>
+<body>
+
+<div id="track"></div>
+
+<p class="brand" id="brand">평(坪)</p>
+
+<div class="stage">
+  <div class="wall l" id="wallL"></div>
+  <div class="wall r" id="wallR"></div>
+
+  <div class="col" id="col">
+
+    <!-- 첫 문장 (강조) -->
+    <section class="slide line lead">
+      사람이 살 수 있는 가장 작은 방의 기준은<br><span class="em">15년째 그대로다.</span>
+    </section>
+
+    <section class="slide card">
+      <div class="head"><span class="no">1</span><h3>최저주거기준</h3></div>
+      <div class="body">
+        <figure class="fig" data-note="14㎡(약 4m × 3.5m) 원룸 실내 또는 평면도"><img src="info_01_minimum.png" alt="14㎡(약 4m × 3.5m) 원룸 실내 또는 평면도"></figure>
+        <div class="txt">
+      <div class="nums"><span class="num">14<small>㎡</small></span></div>
+      <p>최저주거기준은 국가가 정한 '사람이 살 수 있는 최소한의 주거 수준'이다. 1인 가구의 기준 면적은 14㎡, 약 4.2평이다. 이 면적 안에서 침실, 부엌, 화장실을 모두 해결해야 한다.</p>
+      <p>이 기준은 2011년 12㎡에서 14㎡로 상향된 뒤 한 번도 개정되지 않았다.</p>
+        </div>
+      </div>
+      </section>
+
+    <section class="slide card">
+      <div class="head"><span class="no">2</span><h3>개선 논의</h3></div>
+      <p>최저주거면적을 14㎡에서 <span class="hl">17㎡, 19㎡, 21㎡</span>로 넓히는 세 가지 방안이 제시됐다. 다만 정부 확정안은 아니다.</p>
+      <p>면적 외의 기준은 여전히 추상적이다. 채광, 환기, 방음은 '적절한 설비를 갖춰야 한다'는 문구로만 남아 있다.</p>
+      <p class="src">출처: 최저주거기준 개선 방안 토론회(2026)</p>
+    </section>
+
+    <section class="slide card">
+      <div class="head"><span class="no">3</span><h3>기준 밖의 방</h3></div>
+      <div class="body">
+        <figure class="fig" data-note="좁은 복도 양옆으로 방문이 다닥다닥 붙은 고시원 복도"><img src="info_04_goshiwon.png" alt="좁은 복도 양옆으로 방문이 다닥다닥 붙은 고시원 복도"></figure>
+        <div class="txt">
+      <div class="nums"><span class="num">7.2<small>㎡</small></span></div>
+      <p>최저주거기준은 '주택'에만 적용된다. 고시원은 주택이 아니어서 이 기준 밖에 있다.</p>
+      <p>서울시 고시원의 평균 주거면적은 7.2㎡다. 절반 이상(<b>53%</b>)의 방이 7㎡에 못 미친다.</p>
+        </div>
+      </div>
+      <p class="src">출처: 서울시 고시원 거처상태 및 거주 가구 실태조사, 한국도시연구소(2020)</p>
+    </section>
+
+    <section class="slide card">
+      <div class="head"><span class="no">4</span><h3>창문 없는 방</h3></div>
+      <div class="body">
+        <figure class="fig" data-note="창문 없는 고시원 방 내부 (침대·책상이 벽에 붙은 모습)"><img src="info_05_nowindow.png" alt="창문 없는 고시원 방 내부 (침대·책상이 벽에 붙은 모습)"></figure>
+        <div class="txt">
+      <div class="nums"><span class="num">47.6<small>%</small></span></div>
+      <p>화재 때 대피할 수 있는 창문이 있는 서울 고시원은 절반이 안 된다. 창문 없는 방의 비율이 <span class="hl">74%</span>에 이르는 고시원도 있었다.</p>
+        </div>
+      </div>
+      <p class="src">출처: 한국도시연구소(2020), 서울시 노후 고시원 거주자 주거안정 종합대책(2019)</p>
+    </section>
+
+    <section class="slide card">
+      <div class="head"><span class="no">5</span><h3>빛이 들지 않는 방</h3></div>
+      <p>창문이 없어 빛이 들지 않는 방은 거주자의 심리적 불안과 우울감을 키우는 요인으로 지적된다.</p>
+      <p>고시원 거주자들은 생활을 불편하게 하고 건강을 위협하는 요소로 모두 '비좁음'을 가장 많이 꼽았다.</p>
+    </section>
+
+    <section class="slide card">
+      <div class="head"><span class="no">6</span><h3>새 기준, 오래된 방</h3></div>
+      <p>서울시는 2022년 건축 조례를 개정해 고시원 방을 7㎡ 이상으로 하고 창문을 반드시 설치하도록 했다.</p>
+      <p>이 기준은 새로 짓거나 고치는 고시원에 적용된다. <b>이미 있는 방은 그대로다.</b></p>
+    </section>
+
+    <section class="slide card">
+      <div class="head"><span class="no">7</span><h3>역주행</h3></div>
+      <div class="body">
+        <div class="chart">
+          <!-- 주거빈곤율 그래프: 서울 청년 1인가구 vs 전국 -->
+          <svg viewBox="0 0 400 260" aria-label="주거빈곤율 변화 그래프">
+            <line x1="40" y1="220" x2="380" y2="220" stroke="#000" stroke-width="1.6"/>
+            <g font-family="BookkGothic" font-size="13" font-weight="300" fill="#000" text-anchor="middle">
+              <text x="70" y="242">2005</text><text x="210" y="242">2010</text><text x="350" y="242">2015</text>
+            </g>
+            <!-- 전국 (줄어듦) -->
+            <polyline points="70,108 210,134 350,154" fill="none" stroke="#000" stroke-width="1.6" stroke-dasharray="5 5"/>
+            <g fill="#F6F6F6" stroke="#000" stroke-width="1.6"><circle cx="70" cy="108" r="5"/><circle cx="210" cy="134" r="5"/><circle cx="350" cy="154" r="5"/></g>
+            <g font-family="BookkGothic" font-size="13" font-weight="300" text-anchor="middle">
+              <text x="70" y="129">20.3</text><text x="210" y="155">15.6</text><text x="350" y="175">12.0</text>
+            </g>
+            <!-- 서울 청년 1인가구 (늘어남) -->
+            <polyline points="70,33 210,20 350,15" fill="none" stroke="#FFF001" stroke-width="7" stroke-linecap="round"/>
+            <polyline points="70,33 210,20 350,15" fill="none" stroke="#000" stroke-width="1.6"/>
+            <g fill="#000"><circle cx="70" cy="33" r="5"/><circle cx="210" cy="20" r="5"/><circle cx="350" cy="15" r="5"/></g>
+            <g font-family="BookkGothic" font-size="13" font-weight="700" text-anchor="middle">
+              <text x="70" y="56">34.0</text><text x="210" y="43">36.3</text><text x="350" y="38">37.2</text>
+            </g>
+            <g font-family="BookkGothic" font-size="12" font-weight="300">
+              <text x="40" y="8">● 서울 청년 1인가구</text><text x="200" y="8">○ 전국 (%)</text>
+            </g>
+          </svg>
+        </div>
+        <div class="txt">
+      <div class="nums"><span class="num">34.0<small>%</small></span><span class="arrow">→</span><span class="num">37.2<small>%</small></span></div>
+      <p>서울에 혼자 사는 청년(만 20~34세)의 주거빈곤율은 2005년 34.0%에서 2015년 37.2%로 올랐다. 같은 기간 전국 주거빈곤 가구 비율은 20.3%에서 12.0%로 줄었다. 다른 세대에서는 나타나지 않은 흐름이다.</p>
+        </div>
+      </div>
+      <p class="src">출처: 통계청 이슈보고서(2018)</p>
+    </section>
+
+    <section class="slide card">
+      <div class="head"><span class="no">8</span><h3>주택이 아닌 집</h3></div>
+      <div class="nums"><span class="num">0.4<small>%</small></span><span class="arrow">→</span><span class="num">9.8<small>%</small></span></div>
+      <p>서울 1인 청년가구 중 고시원 등 주택이 아닌 곳에 사는 비율은 1995년 0.4%에서 20년 뒤 9.8%로 늘었다.</p>
+      <p class="src">출처: 한국도시연구소</p>
+    </section>
+
+    <!-- 마무리 문장 — 검정 화면 형식 -->
+    <section class="slide line"><span class="em">최소한의 기준은 15년째 같다.</span></section>
+    <section class="slide line">그 기준에 닿지 못하는 방에는 매년 새로운 청년이 들어온다.</section>
+
+  </div>
+</div>
+
+<!-- 마지막 화면 -->
+<div class="finale" aria-hidden="true">
+  <div class="bubble">
+    <svg viewBox="0 0 470 222" width="470" height="222">
+      <ellipse cx="235" cy="107" rx="229" ry="103" fill="#fff" stroke="#000" stroke-width="1.6"/>
+      <polygon points="53,163 16,218 84,178 80,170 60,160" fill="#fff" stroke="none"/>
+      <polyline points="50,167.7 16,218 80,183" fill="none" stroke="#000" stroke-width="1.6"
+                stroke-linejoin="miter" stroke-linecap="round"/>
+    </svg>
+    <p class="msg" id="bubbleMsg"></p>
+  </div>
+</div>
+
+<button class="again" id="again" type="button" aria-label="다시하기">
+  <span class="bar"></span>
+  <span class="label"><span>다</span><span>시</span><span>하</span><span>기</span></span>
+</button>
+
+<script>
+(() => {
+  const W = 1728, H = 1117;
+  const BUBBLE_TEXT = '여가 사람 있어요 !';   // 마지막 말풍선 문구 — 직접 수정하세요
+  const RESTART_PAGE = 'https://USERNAME.github.io/pyeong/title.html';   // 다시하기 → 타이틀 저장소 주소 (USERNAME 수정)
+  const END_AT = 0.97;                              // 이 지점부터 말풍선·다시하기 노출
+
+  const END_W  = 20;    // 마지막에 남는 검은 영역 폭(px, 디자인 기준)
+  const CURVE  = 1.35;  // 1보다 크면 처음엔 천천히, 끝으로 갈수록 빠르게 좁아짐
+  const SEG_VH = 100;   // 장면 하나당 스크롤 길이(화면 높이 %)
+  const TAIL   = 1;     // 마지막 장면 뒤, 글 없이 좁아지기만 하는 구간(장면 수)
+  const FADE   = 0.18;  // 장면 안에서 페이드 되는 비율
+
+  const root   = document.documentElement;
+  const track  = document.getElementById('track');
+  const wallL  = document.getElementById('wallL');
+  const wallR  = document.getElementById('wallR');
+  const brand  = document.getElementById('brand');
+  const slides = [...document.querySelectorAll('.slide')];
+  document.getElementById('bubbleMsg').textContent = BUBBLE_TEXT;
+
+  // 다시하기: 게임 진행 기록을 지우고 처음 화면으로
+  document.getElementById('again').addEventListener('click', () => {
+    try {
+      ['pyeong-progress-map', 'pyeong-dropped'].forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+    location.href = RESTART_PAGE;
+  });
+  const N = slides.length + TAIL;
+
+  // 이미지가 없으면 파일명·내용 안내 상자 표시
+  document.querySelectorAll('.card .fig').forEach(fig => {
+    const img = fig.querySelector('img');
+    const ph = () => {
+      img.remove();
+      fig.insertAdjacentHTML('beforeend',
+        `<div class="ph"><b>${img.getAttribute('src')}</b>${fig.dataset.note}</div>`);
+    };
+    if (img.complete && !img.naturalWidth) ph(); else img.addEventListener('error', ph);
+  });
+
+  // 카드마다 모서리가 끊긴 선 4개
+  document.querySelectorAll('.slide.card').forEach(c => {
+    c.insertAdjacentHTML('afterbegin',
+      '<span class="e t"></span><span class="e b"></span><span class="e l"></span><span class="e r"></span>');
+  });
+
+  let s = 1;
+  function fit() {
+    s = Math.min(innerWidth / W, innerHeight / H);
+    root.style.setProperty('--s', s);
+    track.style.height = (N * SEG_VH + 100) + 'vh';
+    update();
+  }
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  function update() {
+    const max = root.scrollHeight - innerHeight;
+    const p = max > 0 ? clamp(scrollY / max, 0, 1) : 0;
+
+    // 검은 공간: 화면 전체 → END_W
+    const full = innerWidth, end = END_W * s;
+    const bw = end + (full - end) * (1 - Math.pow(p, CURVE));
+    const side = (full - bw) / 2;
+    wallL.style.width = side + 'px';
+    wallR.style.width = side + 'px';
+
+    // 글 폭: 검은 공간에서 양쪽 여백을 뺀 값 (여백도 함께 줄어듦)
+    const pad = Math.min(220 * s, bw * 0.1);
+    root.style.setProperty('--colw', Math.max(0, bw - pad * 2) + 'px');
+
+    // 평(坪): 노란 면에 덮이면 검정 글씨
+    const br = brand.getBoundingClientRect();
+    brand.classList.toggle('on-yellow', side > br.right);
+
+    document.body.classList.toggle('end', p >= END_AT);
+
+    // 장면 전환
+    const seg = p * N;
+    slides.forEach((el, i) => {
+      const local = seg - i;
+      let o = 0;
+      if (local >= 0 && local <= 1) {
+        const fin  = i === 0 ? 1 : clamp(local / FADE, 0, 1);
+        const fout = clamp((1 - local) / FADE, 0, 1);
+        o = Math.min(fin, fout);
+      }
+      el.style.opacity = o;
+      el.style.transform = `translateY(calc(-50% + ${(1 - o) * 24 * s * (local < .5 ? 1 : -1)}px))`;
+    });
+
+  }
+
+  addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
+  addEventListener('resize', fit);
+  fit();
+})();
+</script>
+</body>
+</html>
